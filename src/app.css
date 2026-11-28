@@ -178,8 +178,6 @@ h1, h2, h3, p { margin: 0; }
 .seg .chip { border-color: transparent; background: transparent; min-height: 40px; }
 .seg .chip:hover { background: var(--surface); }
 .seg .chip.is-on { background: var(--on); color: var(--on-ink); }
-.seg-wide { display: flex; }
-.seg-wide .chip { flex: 1; font-size: 16px; min-height: 44px; }
 
 /* ---------- inputs ---------- */
 .input {

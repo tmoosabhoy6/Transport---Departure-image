@@ -1,7 +1,7 @@
 import { domToBlob } from 'modern-screenshot'
 import type { Board } from './model'
 
-export const fileName = (b: Board) => `${b.mode}-${b.date}.png`
+export const fileName = (b: Board) => `departures-${b.date}.png`
 
 /** Render the board node to a PNG at its native 1080px width. */
 export async function renderPng(node: HTMLElement): Promise<Blob> {

@@ -5,7 +5,6 @@ import { copyText, downloadBlob, fileName, renderPng, sharePng } from './exporte
 import { CalendarNext, Download, Eye, FilePlus, History, MessageText, Plus, Share, X } from './icons'
 import {
   type Board as BoardData,
-  type Mode,
   type Pickup,
   addDays,
   clonePickup,
@@ -122,14 +121,13 @@ export default function App() {
 
   const onNewBoard = () =>
     replaceBoard(
-      newBoard({ mode: board.mode, date: board.date, notice: board.notice, noticeStrong: board.noticeStrong }),
+      newBoard({ date: board.date, notice: board.notice, noticeStrong: board.noticeStrong }),
       'New board started. The last one is in History.',
     )
 
   const onTomorrow = () =>
     replaceBoard(
       newBoard({
-        mode: board.mode,
         date: addDays(board.date, 1),
         notice: board.notice,
         noticeStrong: board.noticeStrong,
@@ -145,7 +143,6 @@ export default function App() {
   }
 
   // ---------- export ----------
-  const title = board.mode === 'departures' ? 'Departures' : 'Arrivals'
   const doExport = async (kind: 'share' | 'png') => {
     if (!boardRef.current || busy) return
     setBusy(kind)
@@ -156,7 +153,7 @@ export default function App() {
         downloadBlob(blob, name)
         setToast({ msg: `Saved ${name}` })
       } else {
-        const shareTitle = `${title} · ${longDate(board.date)}`
+        const shareTitle = `Departures · ${longDate(board.date)}`
         const r = await sharePng(blob, name, shareTitle)
         if (r === 'downloaded') setToast({ msg: `Sharing isn't available here, so it downloaded ${name}` })
         if (r === 'needs-tap')
@@ -236,7 +233,7 @@ export default function App() {
                       onClick={() => replaceBoard({ ...h, updatedAt: Date.now() }, `Opened ${shortDate(h.date)}`)}
                     >
                       <b>
-                        {h.mode === 'departures' ? 'Departures' : 'Arrivals'} · {shortDate(h.date)}
+                        Departures · {shortDate(h.date)}
                       </b>
                       <span>
                         {h.pickups.length} pickups · {h.pickups.reduce((s, p) => s + totalPax(p), 0)} pax ·{' '}
@@ -261,19 +258,6 @@ export default function App() {
           {/* ---------- board settings ---------- */}
           <section className="panel" aria-labelledby="settings-h">
             <h2 id="settings-h" className="panel-h">Board</h2>
-            <div className="seg seg-wide" role="group" aria-label="Board type">
-              {(['departures', 'arrivals'] as Mode[]).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  className={`chip${board.mode === m ? ' is-on' : ''}`}
-                  aria-pressed={board.mode === m}
-                  onClick={() => update({ mode: m })}
-                >
-                  {m === 'departures' ? 'Departures' : 'Arrivals'}
-                </button>
-              ))}
-            </div>
             <fieldset className="field">
               <legend>Board date</legend>
               <div className="row-wrap">
@@ -336,7 +320,6 @@ export default function App() {
                       pickup={p}
                       index={i}
                       count={board.pickups.length}
-                      mode={board.mode}
                       open={openId === p.id}
                       today={today}
                       warnings={warnings.get(p.id) ?? []}

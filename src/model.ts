@@ -1,6 +1,5 @@
 // Data model + pure helpers. No React in here so it stays easy to test.
 
-export type Mode = 'departures' | 'arrivals'
 export type Meridiem = 'AM' | 'PM'
 
 export interface Group {
@@ -17,7 +16,7 @@ export interface Pickup {
   meridiem: Meridiem
   flight: string
   airport: string // 'Baghdad Airport' | 'Najaf Airport' | free text
-  point: string // pickup point (departures) / drop point (arrivals)
+  point: string // pickup point
   vehicles: string[] // preset vehicles, in tap order
   vehicleExtra: string // free text vehicle
   groups: Group[]
@@ -25,7 +24,6 @@ export interface Pickup {
 
 export interface Board {
   id: string
-  mode: Mode
   date: string // YYYY-MM-DD
   notice: string
   noticeStrong: string
@@ -207,7 +205,6 @@ export function newPickup(date: string): Pickup {
 export function newBoard(partial: Partial<Board> = {}): Board {
   return {
     id: uid(),
-    mode: 'departures',
     date: addDays(todayISO(), 1),
     notice: DEFAULT_NOTICE,
     noticeStrong: DEFAULT_NOTICE_STRONG,
@@ -258,7 +255,6 @@ export function sampleBoard(): Board {
   const B = 'Baghdad Airport'
   const N = 'Najaf Airport'
   return newBoard({
-    mode: 'departures',
     date: '2026-11-29',
     pickups: [
       seed('2026-11-28', '8:00 PM', 'TK 303', B, 'Al Emara', ['Bus', 'StarX'], [['NAJMI', 45], ['FH AMERICA', 5]]),
@@ -278,8 +274,7 @@ export function sampleBoard(): Board {
 
 export function whatsappText(b: Board): string {
   const today = todayISO()
-  const title = b.mode === 'departures' ? 'Departures' : 'Arrivals'
-  const lines: string[] = [`*Transport · ${title} · ${longDate(b.date)}*`]
+  const lines: string[] = [`*Transport · Departures · ${longDate(b.date)}*`]
   for (const day of groupByDay(b.pickups)) {
     lines.push('', `*${day.date === today ? 'Tonight · ' : ''}${longDate(day.date)}*`)
     for (const p of day.items) {
@@ -287,7 +282,7 @@ export function whatsappText(b: Board): string {
         .map((g) => `${g.name.trim()} ${g.pax ?? ''}`.trim())
         .join(', ')
       const time = hasTime(p) ? `${timeLabel(p)} ${p.meridiem}` : 'Time TBC'
-      const where = `${b.mode === 'departures' ? 'From' : 'To'} ${p.point.trim() || '?'}`
+      const where = `From ${p.point.trim() || '?'}`
       lines.push([time, groups || '—', where, p.flight.trim() || 'Flight TBC'].join(' — '))
     }
   }

@@ -1,6 +1,6 @@
 # Transport Barnamaj · Karbala Moalla
 
-Makes the daily **Departures / Arrivals** board for the Faiz Husaini Karbala transport team as a 1080px-wide PNG to post in the WhatsApp group, plus a short text version to paste under it.
+Makes the daily **Departures** board for the Faiz Husaini Karbala transport team as a 1080px-wide PNG to post in the WhatsApp group, plus a short text version to paste under it.
 
 Live: https://transport-barnamaj.tmoosabhoy6.workers.dev
 
@@ -8,7 +8,7 @@ Live: https://transport-barnamaj.tmoosabhoy6.workers.dev
 
 ## Using it
 
-1. **Board**: pick Departures or Arrivals, the board date, and the notice (the second notice line shows in bold amber).
+1. **Board**: pick the board date and the notice (the second notice line shows in bold amber).
 2. **Add pickup** for each pickup: date, time, flight, airport, pickup point, vehicle(s) and groups with pax. Pax totals are added up for you. Group names are remembered and suggested next time.
 3. Amber notes on a card are warnings, not errors: missing time, flight or groups, and the same flight number with different pickup times (`TK 843` and `TK 0843` count as the same flight).
 4. **Share** sends the PNG straight to WhatsApp on a phone (it downloads instead where sharing isn't supported). **Download PNG** saves `departures-2026-11-29.png`. **Copy text** copies one line per pickup to paste under the image, so names are searchable in WhatsApp.

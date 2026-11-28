@@ -3,7 +3,6 @@ import { Alert, ChevronDown, ChevronUp, Copy, Plus, Trash, X } from './icons'
 import {
   AIRPORTS,
   type Group,
-  type Mode,
   type Pickup,
   POINTS,
   VEHICLES,
@@ -24,7 +23,6 @@ interface Props {
   pickup: Pickup
   index: number
   count: number
-  mode: Mode
   open: boolean
   today: string
   warnings: string[]
@@ -37,12 +35,11 @@ interface Props {
 }
 
 export function PickupCard(props: Props) {
-  const { pickup: p, index, count, mode, open, today, warnings, onChange } = props
+  const { pickup: p, index, count, open, today, warnings, onChange } = props
   const uidBase = useId()
   const set = (patch: Partial<Pickup>) => onChange({ ...p, ...patch })
   const pax = totalPax(p)
   const groups = namedGroups(p)
-  const pointLabel = mode === 'departures' ? 'Pickup point' : 'Drop point'
 
   return (
     <article className={`card${open ? ' is-open' : ''}`} aria-label={`Pickup ${index + 1}`}>
@@ -191,12 +188,12 @@ export function PickupCard(props: Props) {
             onChange={(airport) => set({ airport })}
           />
 
-          {/* Pickup / drop point */}
+          {/* Pickup point */}
           <PresetOrOther
-            legend={pointLabel}
+            legend="Pickup point"
             value={p.point}
             presets={POINTS.map((x) => ({ value: x, label: x }))}
-            placeholder={`${pointLabel} name`}
+            placeholder="Pickup point name"
             onChange={(point) => set({ point })}
           />
 

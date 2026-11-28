@@ -28,13 +28,12 @@ function Place({ name }: { name: string }) {
 export const Board = forwardRef<HTMLDivElement, { board: BoardData }>(function Board({ board }, ref) {
   const today = todayISO()
   const days = groupByDay(board.pickups)
-  const arrivals = board.mode === 'arrivals'
   const rows = days.flatMap((d) => [{ kind: 'day' as const, d }, ...d.items.map((p) => ({ kind: 'pickup' as const, p }))])
 
   return (
     <div className="board" ref={ref}>
       <header className="b-head">
-        <h1 className="b-title font-display">{arrivals ? 'Arrivals' : 'Departures'}</h1>
+        <h1 className="b-title font-display">Departures</h1>
         <p className="b-date">{longDate(board.date)}</p>
       </header>
 
@@ -97,7 +96,7 @@ export const Board = forwardRef<HTMLDivElement, { board: BoardData }>(function B
                   <p className="b-line">
                     <MapPin className="b-ico" size={34} />
                     <span>
-                      {arrivals ? 'To' : 'From'} <Place name={p.point} />
+                      From <Place name={p.point} />
                     </span>
                   </p>
                   <p className="b-line">
