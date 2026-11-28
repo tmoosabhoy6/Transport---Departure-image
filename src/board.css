@@ -1,0 +1,235 @@
+/* ============================================================
+   The board — the PNG that goes to WhatsApp.
+   Fixed 1080px canvas, height follows content.
+   Scene: zaereen glance at it on a phone, mostly at night,
+   so a deep night ground with cream text and gold structure.
+   ============================================================ */
+:root {
+  --ink: #0d1626;          /* board ground */
+  --ink-2: #16223a;        /* raised surfaces on the board */
+  --cream: #f4ead5;        /* primary text, group chips */
+  --cream-2: rgba(244, 234, 213, 0.66); /* secondary text, icons */
+  --cream-3: rgba(244, 234, 213, 0.18); /* hairlines */
+  --gold: #d9b45a;         /* date, rail dots, structure */
+  --gold-rail: rgba(217, 180, 90, 0.34);
+  --gold-deep: #7a5a12;    /* pax numbers on cream chips */
+  --amber: #f5a83a;        /* Faiz, notice emphasis */
+  --amber-wash: rgba(245, 168, 58, 0.1);
+  --amber-line: rgba(245, 168, 58, 0.42);
+  --sky: #82c8f5;          /* Baghdad Airport */
+  --rose: #f490ad;         /* Najaf Airport */
+}
+
+.font-display {
+  font-family: 'Inter Display', 'Inter', system-ui, sans-serif;
+  font-variation-settings: 'opsz' 32;
+}
+
+.board {
+  width: 1080px;
+  box-sizing: border-box;
+  padding: 92px 72px 64px;
+  background: var(--ink);
+  color: var(--cream);
+  font-family: 'Inter', system-ui, sans-serif;
+  font-variation-settings: 'opsz' 14;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+}
+.board * { box-sizing: border-box; margin: 0; padding: 0; }
+.board ol, .board ul { list-style: none; }
+
+/* ---------- header ---------- */
+.b-title {
+  font-size: 140px;
+  line-height: 0.92;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  color: var(--cream);
+}
+.b-date {
+  margin-top: 26px;
+  font-size: 58px;
+  line-height: 1.1;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--gold);
+}
+
+/* ---------- notice ---------- */
+.b-notice {
+  margin-top: 48px;
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  padding: 30px 36px;
+  border-radius: 28px;
+  background: var(--amber-wash);
+  border: 2px solid var(--amber-line);
+}
+.b-notice-icon { flex: none; color: var(--amber); }
+.b-notice p {
+  font-size: 38px;
+  line-height: 1.28;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--cream);
+}
+.b-notice strong { font-weight: 700; color: var(--amber); }
+
+/* ---------- timeline ---------- */
+.b-timeline { margin-top: 76px; }
+
+.b-day, .b-pickup {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  column-gap: 28px;
+}
+.b-pickup { grid-template-columns: 52px 232px 1fr; }
+
+/* each row draws its own segment of the rail, so the line is continuous
+   from the first day marker to the last dot whatever the row heights */
+.b-rail { position: relative; display: flex; justify-content: center; }
+.b-rail::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  margin-left: -1.5px;
+  background: var(--gold-rail);
+}
+.b-day > .b-rail { margin-bottom: -44px; }
+.b-day:not(.is-first) > .b-rail { margin-top: -20px; padding-top: 20px; }
+.b-pickup > .b-rail { margin-bottom: -60px; }
+.is-first > .b-rail::before { top: 26px; }
+.is-last > .b-rail::before { bottom: auto; height: 44px; }
+.is-first.is-last > .b-rail::before { display: none; }
+
+.b-day { padding-bottom: 44px; }
+.b-day:not(.is-first) { padding-top: 20px; }
+.b-day-icon {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--ink-2);
+  border: 2px solid var(--gold);
+  color: var(--gold);
+  box-shadow: 0 0 0 8px var(--ink);
+}
+.b-day-label {
+  align-self: center;
+  font-size: 40px;
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--cream);
+}
+.b-tonight { color: var(--gold); }
+
+.b-pickup { padding-bottom: 60px; }
+.b-pickup.is-last { padding-bottom: 8px; }
+.b-dot {
+  position: relative;
+  margin-top: 33px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 0 7px var(--ink);
+}
+
+.b-time { display: flex; flex-direction: column; }
+.b-clock {
+  font-size: 88px;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  font-feature-settings: 'tnum';
+  color: var(--cream);
+  white-space: nowrap;
+}
+.b-mer {
+  margin-top: 8px;
+  font-size: 32px;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--gold);
+}
+
+.b-body { min-width: 0; padding-top: 6px; }
+
+.b-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 26px;
+}
+.b-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 10px 18px 11px;
+  border-radius: 14px;
+  background: var(--cream);
+  color: var(--ink);
+  font-size: 34px;
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+.b-chip-pax {
+  color: var(--gold-deep);
+  font-weight: 800;
+  font-feature-settings: 'tnum';
+}
+
+.b-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  font-size: 36px;
+  line-height: 1.25;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  color: var(--cream);
+}
+.b-line + .b-line { margin-top: 12px; }
+.b-ico { flex: none; margin-top: 5px; color: var(--cream-2); }
+.b-place { font-weight: 700; color: var(--cream); }
+.b-num { font-weight: 700; font-feature-settings: 'tnum'; }
+.b-sep { color: var(--cream-2); }
+.b-airport { font-weight: 700; color: var(--cream); }
+.is-amber { color: var(--amber); }
+.is-sky { color: var(--sky); }
+.is-rose { color: var(--rose); }
+
+.b-empty {
+  margin-top: 76px;
+  padding: 80px 0;
+  text-align: center;
+  font-size: 40px;
+  font-weight: 600;
+  color: var(--cream-2);
+  border: 2px dashed var(--cream-3);
+  border-radius: 28px;
+}
+
+/* ---------- footer ---------- */
+.b-foot {
+  margin-top: 64px;
+  padding-top: 36px;
+  border-top: 2px solid var(--cream-3);
+  font-size: 30px;
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--cream-2);
+}
+.b-foot-dot { color: var(--gold); }
