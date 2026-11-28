@@ -8,14 +8,34 @@ Live: https://transport-barnamaj.tmoosabhoy6.workers.dev
 
 ## Using it
 
-1. **Board**: pick the board date and the notice (the second notice line shows in bold amber).
-2. **Add pickup** for each pickup: date, time, flight, airport, pickup point, vehicle(s) and groups with pax. Pax totals are added up for you. Group names are remembered and suggested next time.
-3. Amber notes on a card are warnings, not errors: missing time, flight or groups, and the same flight number with different pickup times (`TK 843` and `TK 0843` count as the same flight).
-4. **Share** sends the PNG straight to WhatsApp on a phone (it downloads instead where sharing isn't supported). **Download PNG** saves `departures-2026-11-29.png`. **Copy text** copies one line per pickup to paste under the image, so names are searchable in WhatsApp.
+1. In the Google Sheet, select the Departures section from the `مغادرة 29/11/2026` date line down to the last row (header row included) and copy it.
+2. Open the app and tap **Paste from clipboard** (or press and hold in the box and tap Paste). The board is made straight away. There is nothing to type.
+3. **Share** sends the PNG to WhatsApp on a phone (it downloads where sharing isn't supported). **Download PNG** saves `departures-2026-11-29.png`. **Copy text** copies one line per pickup to paste under the image.
 
-Everything is saved in the browser as you type. **New board** clears the pickups but keeps the settings, **Duplicate as tomorrow** copies the pickups one day later, and **History** keeps the last 14 boards. **Load sample board** loads the acceptance-test board.
+The last paste is kept, so reopening the app shows the same board. **Try it with the 29 November example** loads the sample rows.
 
-Days that are today show as "Tonight · …" with a moon. To test on another date, add `?today=2026-11-28` to the URL.
+### How the sheet is read
+
+| Sheet | Board |
+| --- | --- |
+| `مغادرة 29/11/2026` line | board date |
+| GROUP (`Najmi/Shahi`) | group labels, uppercased. One group in the row shows its PAX on the label; several groups share the row's PAX, so their labels show names only |
+| PAX | total pax for the pickup (sum of its rows) |
+| ROUTE `BA` / `NA` | Baghdad Airport / Najaf Airport |
+| FLIGHT | flight number (`TK0843` shows as `TK 0843`) |
+| TIME | flight time, used to work out the pickup date |
+| Arabic note (any column) | vehicle and pickup time, e.g. `باص + استاركس مغادرة الى مطار بغداد الساعة 8:00 اليوم بالليل` → Bus + StarX, 8:00 PM |
+| PICKUP TIME | used instead of the note's time when filled |
+| ACCOMODATION | pickup point: `Faiz` / `فيض` → Faiz; empty → Al Emara |
+| VEHICLE | used instead of the note's vehicle when filled |
+
+- Part-of-day words set AM/PM: `صباحا` / `بالفجر` → AM, `عصرا` / `مساء` → PM, `بالليل` → PM (but `12:00 بالليل` is midnight).
+- Only the first time in the note counts (`… وواحد باص مرجع الساعة 3:00 بالفجر` is ignored).
+- The pickup date is the last time that clock time happens before the flight on the board date, so 10:00 PM for a 4:20 AM flight lands the night before.
+- Rows on the same flight and pickup time become one pickup. A row with no note joins the other row on its flight (Golden joins SNS on TK 803).
+- Rows whose note has no pickup time (for example `ذهب الى بغداد بدون علم ادارة المواصلات`) are left off the board and listed under **Left off the board**.
+- **Check these** lists the same flight at different pickup times, empty PAX, and missing vehicle or airport.
+- Days that are today show as "Tonight · …" with a moon. To test on another date, add `?today=2026-11-28` to the URL.
 
 ## Run locally
 
@@ -57,7 +77,9 @@ Vite + React + TypeScript, no backend. Dependencies: `react`, `react-dom`, `mode
 | File | What it does |
 | --- | --- |
 | `src/Board.tsx`, `src/board.css` | The board image. Colours are CSS variables in `:root` in `board.css`. |
-| `src/App.tsx`, `src/PickupCard.tsx`, `src/app.css` | The entry form and live preview |
-| `src/model.ts` | Data, sorting, warnings, sample data, WhatsApp text |
+| `src/sheet.ts` | Reads the pasted sheet rows and Arabic notes into pickups |
+| `src/App.tsx`, `src/app.css` | Paste screen, read-back and live preview |
+| `src/model.ts` | Board data, dates, sorting, WhatsApp text |
+| `src/sampleSheet.ts` | The 29 November example rows |
 | `src/exporter.ts` | PNG render, share, download, clipboard |
-| `src/storage.ts` | Autosave, history, remembered group names |
+| `src/storage.ts` | Keeps the last paste |

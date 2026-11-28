@@ -1,150 +1,60 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Board } from './Board'
-import { PickupCard } from './PickupCard'
 import { copyText, downloadBlob, fileName, renderPng, sharePng } from './exporter'
-import { CalendarNext, Download, Eye, FilePlus, History, MessageText, Plus, Share, X } from './icons'
-import {
-  type Board as BoardData,
-  type Pickup,
-  addDays,
-  clonePickup,
-  longDate,
-  newBoard,
-  newPickup,
-  pickupWarnings,
-  sampleBoard,
-  shortDate,
-  todayISO,
-  totalPax,
-  whatsappText,
-} from './model'
-import {
-  loadCurrent,
-  loadGroupNames,
-  loadHistory,
-  pushHistory,
-  rememberGroupNames,
-  removeHistory,
-  saveCurrent,
-} from './storage'
+import { Alert, Download, Eye, MessageText, Share, X } from './icons'
+import { longDate, todayISO, whatsappText } from './model'
+import { SAMPLE_SHEET } from './sampleSheet'
+import { parseSheet } from './sheet'
+import { loadPaste, savePaste } from './storage'
 
 type Toast = { msg: string; action?: { label: string; run: () => void } } | null
 
 export default function App() {
   const today = todayISO()
-  const [board, setBoard] = useState<BoardData>(() => loadCurrent() ?? newBoard())
-  const [openId, setOpenId] = useState<string | null>(null)
-  const [history, setHistory] = useState<BoardData[]>(loadHistory)
-  const [showHistory, setShowHistory] = useState(false)
-  const [names, setNames] = useState<string[]>(loadGroupNames)
+  const [text, setText] = useState(loadPaste)
   const [toast, setToast] = useState<Toast>(null)
   const [busy, setBusy] = useState<null | 'share' | 'png'>(null)
   const boardRef = useRef<HTMLDivElement>(null)
   const previewRef = useRef<HTMLElement>(null)
+  const areaRef = useRef<HTMLTextAreaElement>(null)
 
-  // ---------- autosave ----------
-  useEffect(() => {
-    saveCurrent(board)
-    const t = setTimeout(() => setHistory(pushHistory(board)), 500)
-    return () => clearTimeout(t)
-  }, [board])
+  const result = useMemo(() => parseSheet(text, today), [text, today])
+  const board = result.board
+
+  useEffect(() => savePaste(text), [text])
 
   useEffect(() => {
     if (!toast) return
-    const t = setTimeout(() => setToast(null), toast.action ? 8000 : 2600)
+    const t = setTimeout(() => setToast(null), toast.action ? 8000 : 2800)
     return () => clearTimeout(t)
   }, [toast])
 
-  const update = useCallback((patch: Partial<BoardData> | ((b: BoardData) => Partial<BoardData>)) => {
-    setBoard((b) => ({ ...b, ...(typeof patch === 'function' ? patch(b) : patch), updatedAt: Date.now() }))
-  }, [])
+  const showPreview = () =>
+    requestAnimationFrame(() => {
+      if (window.matchMedia('(max-width: 959px)').matches) previewRef.current?.scrollIntoView({ behavior: 'smooth' })
+    })
 
-  const setPickups = (fn: (ps: Pickup[]) => Pickup[]) => update((b) => ({ pickups: fn(b.pickups) }))
+  const applyPaste = (t: string) => {
+    setText(t)
+    if (parseSheet(t, today).board) showPreview()
+  }
 
-  const warnings = useMemo(() => {
-    const m = new Map<string, string[]>()
-    for (const p of board.pickups) m.set(p.id, pickupWarnings(p, board.pickups))
-    return m
-  }, [board.pickups])
-  const warnCount = [...warnings.values()].reduce((s, w) => s + (w.length ? 1 : 0), 0)
-  const grandPax = board.pickups.reduce((s, p) => s + totalPax(p), 0)
-
-  // ---------- pickup actions ----------
-  const addPickup = () => {
-    const last = board.pickups[board.pickups.length - 1]
-    const p = newPickup(last?.date ?? today)
-    if (last) {
-      p.airport = last.airport
-      p.point = last.point
-      p.meridiem = last.meridiem
+  const pasteFromClipboard = async () => {
+    try {
+      const t = await navigator.clipboard.readText()
+      if (!t.trim()) {
+        setToast({ msg: 'The clipboard is empty. Copy the rows in the sheet first.' })
+        return
+      }
+      applyPaste(t)
+    } catch {
+      areaRef.current?.focus()
+      setToast({ msg: 'Press and hold in the box, then tap Paste.' })
     }
-    setPickups((ps) => [...ps, p])
-    setOpenId(p.id)
-    requestAnimationFrame(() =>
-      document.getElementById(`card-${p.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
-    )
   }
 
-  const movePickup = (i: number, dir: -1 | 1) =>
-    setPickups((ps) => {
-      const j = i + dir
-      if (j < 0 || j >= ps.length) return ps
-      const next = [...ps]
-      ;[next[i], next[j]] = [next[j], next[i]]
-      return next
-    })
-
-  const duplicatePickup = (i: number) => {
-    const copy = clonePickup(board.pickups[i])
-    setPickups((ps) => [...ps.slice(0, i + 1), copy, ...ps.slice(i + 1)])
-    setOpenId(copy.id)
-  }
-
-  const deletePickup = (i: number) => {
-    const gone = board.pickups[i]
-    setPickups((ps) => ps.filter((p) => p.id !== gone.id))
-    setToast({
-      msg: `Deleted ${gone.flight.trim() || 'pickup'}`,
-      action: { label: 'Undo', run: () => setPickups((ps) => [...ps.slice(0, i), gone, ...ps.slice(i)]) },
-    })
-  }
-
-  // ---------- board actions ----------
-  const replaceBoard = (b: BoardData, msg: string) => {
-    setHistory(pushHistory(board))
-    setBoard(b)
-    setOpenId(null)
-    setShowHistory(false)
-    setToast({ msg })
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
-
-  const onNewBoard = () =>
-    replaceBoard(
-      newBoard({ date: board.date, notice: board.notice, noticeStrong: board.noticeStrong }),
-      'New board started. The last one is in History.',
-    )
-
-  const onTomorrow = () =>
-    replaceBoard(
-      newBoard({
-        date: addDays(board.date, 1),
-        notice: board.notice,
-        noticeStrong: board.noticeStrong,
-        pickups: board.pickups.map((p) => clonePickup(p, 1)),
-      }),
-      `Copied to ${shortDate(addDays(board.date, 1))}. Check the times.`,
-    )
-
-  const onSample = () => {
-    const s = sampleBoard()
-    setNames(rememberGroupNames(s.pickups.flatMap((p) => p.groups.map((g) => g.name))))
-    replaceBoard(s, 'Sample board loaded')
-  }
-
-  // ---------- export ----------
   const doExport = async (kind: 'share' | 'png') => {
-    if (!boardRef.current || busy) return
+    if (!board || !boardRef.current || busy) return
     setBusy(kind)
     try {
       const blob = await renderPng(boardRef.current)
@@ -153,11 +63,11 @@ export default function App() {
         downloadBlob(blob, name)
         setToast({ msg: `Saved ${name}` })
       } else {
-        const shareTitle = `Departures · ${longDate(board.date)}`
-        const r = await sharePng(blob, name, shareTitle)
+        const title = `Departures · ${longDate(board.date)}`
+        const r = await sharePng(blob, name, title)
         if (r === 'downloaded') setToast({ msg: `Sharing isn't available here, so it downloaded ${name}` })
         if (r === 'needs-tap')
-          setToast({ msg: 'Image is ready', action: { label: 'Share now', run: () => void sharePng(blob, name, shareTitle) } })
+          setToast({ msg: 'Image is ready', action: { label: 'Share now', run: () => void sharePng(blob, name, title) } })
       }
     } catch (e) {
       console.error(e)
@@ -168,9 +78,13 @@ export default function App() {
   }
 
   const onCopyText = async () => {
+    if (!board) return
     const ok = await copyText(whatsappText(board))
     setToast({ msg: ok ? 'Text copied. Paste it under the image in WhatsApp.' : 'Could not copy the text' })
   }
+
+  const totalPax = board?.pickups.reduce((s, p) => s + p.pax, 0) ?? 0
+  const hasText = text.trim().length > 0
 
   return (
     <div className="app">
@@ -189,202 +103,170 @@ export default function App() {
           </span>
           <span className="brand-text">
             <b>Transport Barnamaj</b>
-            <span>Karbala Moalla</span>
+            <span>Karbala Moalla · Departures</span>
           </span>
         </div>
-        <nav className="board-actions" aria-label="Board">
-          <button type="button" className="btn btn-quiet" onClick={onNewBoard}>
-            <FilePlus size={18} /> New board
-          </button>
-          <button type="button" className="btn btn-quiet" onClick={onTomorrow} disabled={!board.pickups.length}>
-            <CalendarNext size={18} /> Duplicate as tomorrow
-          </button>
-          <button
-            type="button"
-            className={`btn btn-quiet${showHistory ? ' is-on' : ''}`}
-            onClick={() => setShowHistory((v) => !v)}
-            aria-expanded={showHistory}
-          >
-            <History size={18} /> History
-          </button>
-        </nav>
       </header>
-
-      {showHistory && (
-        <section className="history" aria-label="Recent boards">
-          <div className="history-head">
-            <h2>Recent boards</h2>
-            <button type="button" className="icon-btn" onClick={() => setShowHistory(false)} aria-label="Close history">
-              <X size={18} />
-            </button>
-          </div>
-          {history.length === 0 ? (
-            <p className="history-empty">Boards you make are kept here, the last 14 of them.</p>
-          ) : (
-            <ul>
-              {history.map((h) => {
-                const current = h.id === board.id
-                return (
-                  <li key={h.id} className={current ? 'is-current' : ''}>
-                    <button
-                      type="button"
-                      className="history-open"
-                      disabled={current}
-                      onClick={() => replaceBoard({ ...h, updatedAt: Date.now() }, `Opened ${shortDate(h.date)}`)}
-                    >
-                      <b>
-                        Departures · {shortDate(h.date)}
-                      </b>
-                      <span>
-                        {h.pickups.length} pickups · {h.pickups.reduce((s, p) => s + totalPax(p), 0)} pax ·{' '}
-                        {current ? 'open now' : `edited ${new Date(h.updatedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}`}
-                      </span>
-                    </button>
-                    {!current && (
-                      <button type="button" className="icon-btn" aria-label="Remove from history" onClick={() => setHistory(removeHistory(h.id))}>
-                        <X size={16} />
-                      </button>
-                    )}
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </section>
-      )}
 
       <main className="layout">
         <div className="form-col">
-          {/* ---------- board settings ---------- */}
-          <section className="panel" aria-labelledby="settings-h">
-            <h2 id="settings-h" className="panel-h">Board</h2>
-            <fieldset className="field">
-              <legend>Board date</legend>
-              <div className="row-wrap">
-                <button type="button" className={`chip${board.date === today ? ' is-on' : ''}`} aria-pressed={board.date === today} onClick={() => update({ date: today })}>
-                  Today
-                </button>
-                <button
-                  type="button"
-                  className={`chip${board.date === addDays(today, 1) ? ' is-on' : ''}`}
-                  aria-pressed={board.date === addDays(today, 1)}
-                  onClick={() => update({ date: addDays(today, 1) })}
-                >
-                  Tomorrow
-                </button>
-                <input className="input date-input" type="date" value={board.date} aria-label="Board date" onChange={(e) => e.target.value && update({ date: e.target.value })} />
-              </div>
-              <p className="field-out">Shows as “{longDate(board.date)}”</p>
-            </fieldset>
-            <div className="field">
-              <label htmlFor="notice">Notice</label>
-              <input id="notice" className="input" value={board.notice} onChange={(e) => update({ notice: e.target.value })} placeholder="Be at your pickup point" />
-              <input
-                className="input input-strong"
-                value={board.noticeStrong}
-                onChange={(e) => update({ noticeStrong: e.target.value })}
-                placeholder="15 minutes early"
-                aria-label="Notice, highlighted ending"
-              />
-              <p className="field-out">The second line shows in bold amber at the end.</p>
-            </div>
-          </section>
-
-          {/* ---------- pickups ---------- */}
-          <section className="panel panel-pickups" aria-labelledby="pickups-h">
+          <section className="panel" aria-labelledby="paste-h">
             <div className="panel-head">
-              <h2 id="pickups-h" className="panel-h">
-                Pickups <span className="panel-count">{board.pickups.length}</span>
+              <h2 id="paste-h" className="panel-h">
+                Paste from the sheet
               </h2>
-              <p className="panel-meta">
-                <b>{grandPax}</b> pax
-                {warnCount > 0 && <span className="meta-warn"> · {warnCount} to check</span>}
-              </p>
-            </div>
-
-            {board.pickups.length === 0 ? (
-              <div className="empty">
-                <p>
-                  Add each pickup with its time, flight and groups. The board sorts them by date and time and adds up the
-                  pax for you.
-                </p>
-                <button type="button" className="btn btn-link" onClick={onSample}>
-                  Load sample board
+              {hasText && (
+                <button type="button" className="btn btn-quiet" onClick={() => setText('')}>
+                  <X size={16} /> Clear
                 </button>
-              </div>
-            ) : (
-              <div className="cards">
-                {board.pickups.map((p, i) => (
-                  <div id={`card-${p.id}`} key={p.id} className="card-anchor">
-                    <PickupCard
-                      pickup={p}
-                      index={i}
-                      count={board.pickups.length}
-                      open={openId === p.id}
-                      today={today}
-                      warnings={warnings.get(p.id) ?? []}
-                      onToggle={() => setOpenId((o) => (o === p.id ? null : p.id))}
-                      onChange={(np) => setPickups((ps) => ps.map((x) => (x.id === np.id ? np : x)))}
-                      onMove={(d) => movePickup(i, d)}
-                      onDuplicate={() => duplicatePickup(i)}
-                      onDelete={() => deletePickup(i)}
-                      onGroupNamesUsed={(n) => setNames(rememberGroupNames(n))}
-                    />
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <button type="button" className="btn btn-primary btn-add" onClick={addPickup}>
-              <Plus size={20} /> Add pickup
+              )}
+            </div>
+            <p className="lede">
+              In the Google Sheet, select the Departures section from the <span dir="rtl" lang="ar">مغادرة</span> date line
+              down to the last row, copy it, and paste it here. The board is made from it straight away.
+            </p>
+            <button type="button" className="btn btn-primary btn-paste" onClick={pasteFromClipboard}>
+              Paste from clipboard
             </button>
-            {board.pickups.length > 0 && (
-              <button type="button" className="btn btn-link sample-link" onClick={onSample}>
-                Load sample board
+            <textarea
+              ref={areaRef}
+              className="input paste-area"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onPaste={(e) => {
+                const t = e.clipboardData.getData('text/plain')
+                if (t) {
+                  e.preventDefault()
+                  applyPaste(t)
+                }
+              }}
+              placeholder="…or press and hold here and tap Paste"
+              aria-label="Sheet rows"
+              spellCheck={false}
+              autoCorrect="off"
+              autoCapitalize="off"
+              wrap="off"
+            />
+            {!hasText && (
+              <button type="button" className="btn btn-link example-link" onClick={() => applyPaste(SAMPLE_SHEET)}>
+                Try it with the 29 November example
               </button>
             )}
           </section>
+
+          {hasText && (
+            <section className="panel" aria-labelledby="read-h">
+              <h2 id="read-h" className="panel-h">
+                What was read
+              </h2>
+              {board ? (
+                <p className="summary">
+                  <b>{board.pickups.length}</b> pickups · <b>{totalPax}</b> pax for <b>{longDate(board.date)}</b>
+                  <span className="summary-sub">
+                    from {result.rowCount} sheet rows
+                    {result.skipped.length > 0 && `, ${result.skipped.length} left off the board`}
+                  </span>
+                </p>
+              ) : (
+                <p className="summary">
+                  No pickups found. Copy the whole section, including the header row with Tour ID, GROUP, PAX and FLIGHT.
+                </p>
+              )}
+
+              {!result.dateFound && board && (
+                <p className="note note-warn">
+                  <Alert size={16} /> No <span dir="rtl" lang="ar">مغادرة</span> date line was pasted, so the board is
+                  dated tomorrow. Include the date line to fix it.
+                </p>
+              )}
+
+              {result.skipped.length > 0 && (
+                <div className="block">
+                  <h3>Left off the board</h3>
+                  <ul className="skips">
+                    {result.skipped.map((s) => (
+                      <li key={s.row}>
+                        <p>
+                          <b>{s.groups || '?'}</b> {s.flight && <span className="dim">· {s.flight}</span>}
+                          <span className="dim"> · row {s.row}</span>
+                        </p>
+                        <p className="skip-reason">{s.reason}</p>
+                        {s.note && (
+                          <p className="skip-note" dir="rtl" lang="ar">
+                            {s.note}
+                          </p>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {result.warnings.length > 0 && (
+                <div className="block">
+                  <h3>Check these</h3>
+                  <ul className="warnings">
+                    {result.warnings.map((w) => (
+                      <li key={w}>
+                        <Alert size={16} />
+                        {w}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {result.info.length > 0 && (
+                <ul className="infos">
+                  {result.info.map((w) => (
+                    <li key={w}>{w}</li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
         </div>
 
-        {/* ---------- preview + export ---------- */}
-        <aside className="preview-col" ref={previewRef} aria-label="Preview">
+        <aside className={`preview-col${board ? '' : ' is-empty'}`} ref={previewRef} aria-label="Board">
           <div className="preview-sticky">
             <div className="export-bar">
-              <button type="button" className="btn btn-primary" onClick={() => doExport('share')} disabled={!!busy}>
+              <button type="button" className="btn btn-primary" onClick={() => doExport('share')} disabled={!board || !!busy}>
                 <Share size={18} /> {busy === 'share' ? 'Making image…' : 'Share'}
               </button>
-              <button type="button" className="btn btn-secondary" onClick={() => doExport('png')} disabled={!!busy}>
+              <button type="button" className="btn btn-secondary" onClick={() => doExport('png')} disabled={!board || !!busy}>
                 <Download size={18} /> {busy === 'png' ? 'Making…' : 'Download PNG'}
               </button>
-              <button type="button" className="btn btn-secondary" onClick={onCopyText} disabled={!board.pickups.length}>
+              <button type="button" className="btn btn-secondary" onClick={onCopyText} disabled={!board}>
                 <MessageText size={18} /> Copy text
               </button>
             </div>
-            <ScaledPreview>
-              <Board ref={boardRef} board={board} />
-            </ScaledPreview>
+            {board ? (
+              <ScaledPreview>
+                <Board ref={boardRef} board={board} />
+              </ScaledPreview>
+            ) : (
+              <div className="preview-empty">
+                <p>The board appears here once you paste the sheet rows.</p>
+              </div>
+            )}
           </div>
         </aside>
       </main>
 
-      {/* mobile: export always in reach */}
-      <div className="dock" role="toolbar" aria-label="Export">
-        <button type="button" className="btn btn-secondary" onClick={() => previewRef.current?.scrollIntoView({ behavior: 'smooth' })}>
-          <Eye size={18} /> Preview
-        </button>
-        <button type="button" className="btn btn-secondary" onClick={onCopyText} disabled={!board.pickups.length} aria-label="Copy WhatsApp text">
-          <MessageText size={18} /> Text
-        </button>
-        <button type="button" className="btn btn-primary" onClick={() => doExport('share')} disabled={!!busy}>
-          <Share size={18} /> {busy ? 'Making…' : 'Share'}
-        </button>
-      </div>
-
-      <datalist id="group-names">
-        {names.map((n) => (
-          <option key={n} value={n} />
-        ))}
-      </datalist>
+      {/* phones: the main actions stay in reach */}
+      {board && (
+        <div className="dock" role="toolbar" aria-label="Actions">
+            <button type="button" className="btn btn-secondary" onClick={() => previewRef.current?.scrollIntoView({ behavior: 'smooth' })}>
+              <Eye size={18} /> Board
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={onCopyText} aria-label="Copy WhatsApp text">
+              <MessageText size={18} /> Text
+            </button>
+            <button type="button" className="btn btn-primary" onClick={() => doExport('share')} disabled={!!busy}>
+              <Share size={18} /> {busy ? 'Making…' : 'Share'}
+            </button>
+        </div>
+      )}
 
       <div className="toast-region" aria-live="polite">
         {toast && (

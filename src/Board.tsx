@@ -1,16 +1,6 @@
 import { forwardRef, Fragment } from 'react'
 import { AlarmClock, Bus, MapPin, Moon, Plane, Sun } from './icons'
-import {
-  type Board as BoardData,
-  groupByDay,
-  hasTime,
-  longDate,
-  namedGroups,
-  timeLabel,
-  todayISO,
-  totalPax,
-  vehicleLabel,
-} from './model'
+import { type Board as BoardData, clock, groupByDay, longDate, todayISO } from './model'
 
 function airportTone(name: string) {
   const n = name.toLowerCase()
@@ -70,25 +60,26 @@ export const Board = forwardRef<HTMLDivElement, { board: BoardData }>(function B
               )
             }
             const p = r.p
-            const groups = namedGroups(p)
-            const vehicle = vehicleLabel(p)
-            const pax = totalPax(p)
+            const groups = p.groups
+            const vehicle = p.vehicle
+            const pax = p.pax
+            const c = clock(p.minutes)
             return (
               <li key={p.id} className={`b-pickup${pos}`}>
                 <span className="b-rail">
                   <span className="b-dot" />
                 </span>
                 <div className="b-time">
-                  <span className="b-clock font-display">{timeLabel(p)}</span>
-                  <span className="b-mer">{hasTime(p) ? p.meridiem : ''}</span>
+                  <span className="b-clock font-display">{c.time}</span>
+                  <span className="b-mer">{c.meridiem}</span>
                 </div>
                 <div className="b-body">
                   {groups.length > 0 && (
                     <ul className="b-groups">
                       {groups.map((g) => (
-                        <li key={g.id} className="b-chip">
-                          <span>{g.name.trim() || '?'}</span>
-                          {g.pax ? <span className="b-chip-pax">{g.pax}</span> : null}
+                        <li key={g.name} className="b-chip">
+                          <span>{g.name}</span>
+                          {g.pax != null ? <span className="b-chip-pax">{g.pax}</span> : null}
                         </li>
                       ))}
                     </ul>

@@ -20,4 +20,4 @@ Type: Inter Display 700 for the title (140px) and times (88px); Inter for everyt
 Layout: 72px side padding. Timeline rows are `52px rail | 232px time | content`. The rail is drawn per row so it stays continuous; gold dots sit on the first line of each time.
 
 ## Editor
-Operate surface, mobile-first. Light by default, matching dark theme under `prefers-color-scheme: dark`. One control vocabulary: 44px toggle chips for every choice (selected = ink fill with cream text, gold in dark mode), 16px inputs so iOS does not zoom. Cards collapse to a one-line summary; on phones the card actions move inside the open card and a bottom dock keeps Preview / Text / Share in reach.
+Operate surface, mobile-first: one paste box, a read-back of what was understood (pickups, pax, rows left off with their Arabic note, warnings), and the live board. Light by default, matching dark theme under `prefers-color-scheme: dark`. On phones the board sits below and a bottom dock keeps Board / Text / Share in reach once a board exists.
