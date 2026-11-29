@@ -1,4 +1,5 @@
-// Deploy dist/ to Cloudflare as one Worker with the static files embedded as modules.
+// Deploy dist/ to Cloudflare as one Worker with the static files embedded as modules,
+// plus the /api/read-image route (worker/api.js) with Workers AI bound as env.AI.
 // Needs only an API token (no asset-upload session), so it works from CI or locked-down shells.
 //   CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... node scripts/deploy-cf-worker.mjs [worker-name]
 import { readdirSync, readFileSync, statSync } from 'node:fs'
@@ -36,13 +37,17 @@ files.forEach((f, i) => {
   table.push(`  ${JSON.stringify(path)}: [f${i}, ${JSON.stringify(TYPES[ext] || 'application/octet-stream')}]`)
 })
 
+form.append('api.js', new Blob([readFileSync('worker/api.js')], { type: 'application/javascript+module' }), 'api.js')
+
 const worker = `${imports.join('\n')}
+import { readImage } from './api.js'
 const FILES = {
 ${table.join(',\n')}
 }
 export default {
-  async fetch(request) {
+  async fetch(request, env) {
     const url = new URL(request.url)
+    if (url.pathname.endsWith('/api/read-image')) return readImage(request, env)
     let path = url.pathname === '/' ? '/index.html' : url.pathname
     let hit = FILES[path]
     if (!hit && !/\\.[a-z0-9]+$/i.test(path)) { path = '/index.html'; hit = FILES[path] }
@@ -57,7 +62,7 @@ export default {
 }
 `
 form.append('worker.js', new Blob([worker], { type: 'application/javascript+module' }), 'worker.js')
-form.append('metadata', JSON.stringify({ main_module: 'worker.js', compatibility_date: '2026-11-01' }))
+form.append('metadata', JSON.stringify({ main_module: 'worker.js', compatibility_date: '2026-11-01', bindings: [{ type: 'ai', name: 'AI' }] }))
 
 const api = `https://api.cloudflare.com/client/v4/accounts/${ACCOUNT}/workers`
 const auth = { Authorization: `Bearer ${TOKEN}` }

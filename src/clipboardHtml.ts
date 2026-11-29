@@ -5,7 +5,8 @@
 // The table becomes the same tab-separated text the plain copy gives, with one extra last cell
 // on coloured rows: "colour:#6aa84f". sheet.ts reads that cell and takes it out again.
 
-export const COLOUR_CELL = /^colou?r:\s*(#[0-9a-f]{6})$/i
+// the colour is a hex fill from the HTML copy, or a colour name read from a screenshot ("light blue")
+export const COLOUR_CELL = /^colou?r:\s*(#[0-9a-f]{6}|[a-z][a-z -]{0,30})$/i
 
 /** "#CFE2F3", "#fff", "rgb(207, 226, 243)" → "#cfe2f3"; white, transparent or unreadable → null */
 export function normaliseColour(raw: string | null | undefined): string | null {
