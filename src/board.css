@@ -204,6 +204,7 @@
 .b-ico { flex: none; margin-top: 5px; color: var(--cream-2); }
 .b-place { font-weight: 700; color: var(--cream); }
 .b-num { font-weight: 700; font-feature-settings: 'tnum'; }
+.b-flight { white-space: nowrap; }
 .b-sep { color: var(--cream-2); }
 .b-airport { font-weight: 700; color: var(--cream); }
 .is-amber { color: var(--amber); }

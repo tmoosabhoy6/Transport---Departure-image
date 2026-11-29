@@ -106,12 +106,12 @@ export const Board = forwardRef<HTMLDivElement, { board: BoardData }>(function B
                     <Plane className="b-ico" size={34} />
                     <span>
                       <b className={`b-airport ${airportTone(p.airport)}`}>{p.airport.trim() || 'Airport TBC'}</b>
-                      {p.flight.trim() && (
-                        <Fragment>
-                          <span className="b-sep"> · </span>
-                          <b className="b-num">{p.flight.trim()}</b>
+                      {p.flights.map((f, i) => (
+                        <Fragment key={f}>
+                          <span className="b-sep">{i === 0 ? ' · ' : ' + '}</span>
+                          <b className="b-num b-flight">{f}</b>
                         </Fragment>
-                      )}
+                      ))}
                     </span>
                   </p>
                 </div>
