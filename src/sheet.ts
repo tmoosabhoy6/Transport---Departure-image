@@ -8,7 +8,10 @@
 //   → vehicle "Bus + StarX", Baghdad Airport, pickup 8:00 PM.
 // The pickup date is worked out from the flight: the last time the pickup clock time
 // happens before the flight on the board date.
+// Rows filled with the same colour in the sheet leave together, even on different flights:
+// the paste carries that colour as a last "colour:#rrggbb" cell (see clipboardHtml.ts).
 
+import { COLOUR_CELL } from './clipboardHtml'
 import { type Board, type Group, type Pickup, DEFAULT_NOTICE, DEFAULT_NOTICE_STRONG, addDays, displayFlight, normaliseFlight, timeText } from './model'
 
 export interface SkippedRow {
@@ -22,6 +25,7 @@ export interface SkippedRow {
 export interface ParseResult {
   board: Board | null
   dateFound: boolean
+  coloured: boolean // the paste carried the sheet's row colours
   skipped: SkippedRow[]
   warnings: string[]
   info: string[]
@@ -135,6 +139,7 @@ const VEHICLE_PATTERNS: [RegExp, (m: RegExpExecArray) => string][] = [
   [/كا?رنفال/g, () => 'Carnival'],
   [/ا?ستا?ري?كس/g, () => 'StarX'],
   [/جي\s*ام\s*سي|جمس/g, () => 'GMC'],
+  [/ها?يس/g, () => 'Hiace'],
   [/فان/g, () => 'Van'],
   [/تاكسي/g, () => 'Taxi'],
   [/سيار[ةه]/g, () => 'Car'],
@@ -242,6 +247,7 @@ interface Row {
   vehicle: string
   note: string
   point: string
+  colour: string | null // row fill colour from the sheet: rows of one colour leave together
   flightMin: number | null
   pickupMin: number | null // explicit PICKUP TIME / note, resolved below
   date: string | null
@@ -250,11 +256,23 @@ interface Row {
 
 let idSeq = 0
 
+const who = (r: Row) => r.groups.join('/') || `row ${r.n}`
+const slot = (r: Row) => `${r.date} ${r.pickupMin}`
+
 export function parseSheet(text: string, todayFallback: string): ParseResult {
-  const grid = parseTSV(text.replace(/ /g, ' '))
+  const grid = parseTSV(text.replace(/\u00a0/g, ' '))
   const warnings: string[] = []
   const info: string[] = []
   const skipped: SkippedRow[] = []
+
+  // the "colour:#rrggbb" cell added when the paste came with the sheet's cell colours
+  const colours = grid.map((r) => {
+    const i = r.findIndex((c) => COLOUR_CELL.test(c.trim()))
+    if (i < 0) return null
+    const colour = r[i].trim().match(COLOUR_CELL)![1].toLowerCase()
+    r.splice(i, 1)
+    return colour
+  })
 
   // header row (if pasted) → column map
   let cols: (Col | null)[] = DEFAULT_COLS
@@ -292,10 +310,24 @@ export function parseSheet(text: string, todayFallback: string): ParseResult {
       vehicle: vehicleCol && !ARABIC.test(vehicleCol) ? vehicleCol : vehicleFromNote(note),
       note,
       point: pointFrom(get(r, 'accom'), note),
+      colour: colours[i],
       flightMin: parseClock(get(r, 'time')),
       pickupMin: null,
       date: null,
     })
+  }
+
+  // rows that end up in one pickup are joined here (union-find over row indexes)
+  const parent = rows.map((_, i) => i)
+  const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])))
+  const join = (a: Row, b: Row) => {
+    parent[find(rows.indexOf(a))] = find(rows.indexOf(b))
+  }
+  const inherit = (row: Row, from: Row) => {
+    row.pickupMin = from.pickupMin
+    row.date = from.date
+    row.inheritedFrom = from.n
+    if (!row.vehicle) row.vehicle = from.vehicle
   }
 
   // 1. pickup time + date for rows that say when
@@ -319,17 +351,42 @@ export function parseSheet(text: string, todayFallback: string): ParseResult {
     }
   }
 
-  // 2. rows with no time ride with another row on the same flight
+  // 2. rows of one colour leave together, even on different flights
+  const byColour = new Map<string, Row[]>()
+  for (const row of rows) if (row.colour) byColour.set(row.colour, [...(byColour.get(row.colour) ?? []), row])
+  for (const members of byColour.values()) {
+    if (members.length < 2) continue
+    const timed = members.filter((r) => r.pickupMin != null)
+    const slots = [...new Set(timed.map(slot))]
+    if (slots.length > 1) {
+      warnings.push(
+        `Rows ${members.map((r) => r.n).join(', ')} are the same colour in the sheet, but their notes give different pickup times (${timed
+          .map((r) => `${who(r)} ${timeText(r.pickupMin!)}`)
+          .join(', ')}), so they were not joined.`,
+      )
+      continue
+    }
+    if (!timed.length) continue
+    const lead = timed[0]
+    for (const row of members) {
+      if (row.pickupMin == null) inherit(row, lead)
+      join(row, lead)
+    }
+    info.push(
+      `Same colour in the sheet, so these leave together at ${timeText(lead.pickupMin!)}: ${members
+        .map((r) => `${who(r)}${r.flight ? ` (${r.flight})` : ''}`)
+        .join(', ')}.`,
+    )
+  }
+
+  // 3. rows still with no time ride with another row on the same flight
   for (const row of rows) {
     if (row.pickupMin != null) continue
     const mates = rows.filter((o) => o !== row && o.pickupMin != null && row.flightKey && o.flightKey === row.flightKey)
-    const distinct = [...new Set(mates.map((o) => `${o.date} ${o.pickupMin}`))]
+    const distinct = [...new Set(mates.map(slot))]
     if (distinct.length === 1) {
       const o = mates[0]
-      row.pickupMin = o.pickupMin
-      row.date = o.date
-      row.inheritedFrom = o.n
-      if (!row.vehicle) row.vehicle = o.vehicle
+      inherit(row, o)
       info.push(`${row.groups.join('/')} has no note of its own, so it joins ${o.flight} at ${timeText(o.pickupMin!)} (row ${o.n}).`)
     } else {
       skipped.push({
@@ -347,19 +404,26 @@ export function parseSheet(text: string, todayFallback: string): ParseResult {
     }
   }
 
-  // 3. merge rows into pickups: same flight + same pickup date/time
+  // 4. same flight + same pickup date/time is one pickup too
+  const placed = rows.filter((r) => r.pickupMin != null && r.date != null)
+  for (const row of placed) {
+    const first = placed.find((o) => o.flightKey && o.flightKey === row.flightKey && slot(o) === slot(row))
+    if (first && first !== row) join(row, first)
+  }
+
+  // 5. build the pickups, in sheet order
   const pickups: Pickup[] = []
-  for (const row of rows) {
-    if (row.pickupMin == null || row.date == null) continue
-    const key = row.flightKey ? `${row.flightKey}|${row.date}|${row.pickupMin}` : `row${row.n}`
-    let p = pickups.find((x) => (x as Pickup & { key?: string }).key === key) as (Pickup & { key?: string }) | undefined
+  const byRoot = new Map<number, Pickup>()
+  for (const row of placed) {
+    const root = find(rows.indexOf(row))
+    let p = byRoot.get(root)
     if (!p) {
       p = {
-        key,
         id: `p${++idSeq}`,
-        date: row.date,
-        minutes: row.pickupMin,
-        flight: row.flight,
+        date: row.date!,
+        minutes: row.pickupMin!,
+        flight: '',
+        flights: [],
         airport: row.airport,
         point: row.point,
         vehicle: row.vehicle,
@@ -367,12 +431,17 @@ export function parseSheet(text: string, todayFallback: string): ParseResult {
         pax: 0,
         rows: [],
       }
+      byRoot.set(root, p)
       pickups.push(p)
     }
     if (row.inheritedFrom == null) {
       if (row.vehicle) p.vehicle = p.vehicle && p.vehicle !== row.vehicle && p.rows.length ? p.vehicle : row.vehicle
       if (row.point !== 'Al Emara') p.point = row.point
     }
+    if (!p.airport) p.airport = row.airport
+    else if (row.airport && row.airport !== p.airport)
+      warnings.push(`Row ${row.n} (${who(row)}) goes to ${row.airport} but leaves with a pickup for ${p.airport}.`)
+    if (row.flight && !p.flights.some((f) => normaliseFlight(f) === row.flightKey)) p.flights.push(row.flight)
     const single = row.groups.length === 1
     for (const name of row.groups) {
       const g: Group = { name, pax: single ? row.pax : null }
@@ -384,27 +453,34 @@ export function parseSheet(text: string, todayFallback: string): ParseResult {
     p.rows.push(row.n)
     if (row.pax == null) warnings.push(`Row ${row.n} (${row.groups.join('/')}): PAX is empty.`)
     if (!row.groups.length) warnings.push(`Row ${row.n}: GROUP is empty.`)
+    // a row that took its time from another row: is that time still well before its own flight?
+    if (row.inheritedFrom != null && row.flightMin != null) {
+      const gap = (row.date === boardDate ? 0 : 1440) + row.flightMin - row.pickupMin!
+      if (gap < 60)
+        warnings.push(`${who(row)} (${row.flight}, ${timeText(row.flightMin)}) leaves at ${timeText(row.pickupMin!)}, under an hour before the flight.`)
+    }
   }
   for (const p of pickups) {
-    delete (p as Pickup & { key?: string }).key
+    p.flight = p.flights.join(' + ')
     if (!p.vehicle) warnings.push(`${p.flight || 'A pickup'} at ${timeText(p.minutes)}: no vehicle found in the note.`)
     if (!p.airport) warnings.push(`${p.flight || 'A pickup'} at ${timeText(p.minutes)}: airport unknown (ROUTE is empty).`)
     if (!p.flight) warnings.push(`A pickup at ${timeText(p.minutes)} has no flight number.`)
-    // the same group sitting in a pickup with several groups loses its own count: say so only when useful
   }
 
-  // 4. same flight, different pickup times
+  // 6. same flight, different pickup times
   const byFlight = new Map<string, Pickup[]>()
   for (const p of pickups) {
-    const k = normaliseFlight(p.flight)
-    if (!k) continue
-    byFlight.set(k, [...(byFlight.get(k) ?? []), p])
+    for (const f of p.flights) {
+      const k = normaliseFlight(f)
+      if (k) byFlight.set(k, [...(byFlight.get(k) ?? []), p])
+    }
   }
-  for (const list of byFlight.values()) {
+  for (const [k, list] of byFlight) {
     if (list.length > 1) {
+      const shown = list[0].flights.find((f) => normaliseFlight(f) === k) ?? k
       warnings.push(
         `Same flight with different pickup times: ${list
-          .map((p) => `${p.flight} ${p.groups.map((g) => g.name).join('/')} at ${timeText(p.minutes)}`)
+          .map((p) => `${shown} ${p.groups.map((g) => g.name).join('/')} at ${timeText(p.minutes)}`)
           .join(', ')}. Check the flight numbers.`,
       )
     }
@@ -415,6 +491,7 @@ export function parseSheet(text: string, todayFallback: string): ParseResult {
       ? { date: boardDate, notice: DEFAULT_NOTICE, noticeStrong: DEFAULT_NOTICE_STRONG, pickups }
       : null,
     dateFound: !!dateFromSheet,
+    coloured: colours.some(Boolean),
     skipped,
     warnings,
     info,

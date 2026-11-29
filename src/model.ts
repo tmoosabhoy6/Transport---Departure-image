@@ -9,7 +9,8 @@ export interface Pickup {
   id: string
   date: string // YYYY-MM-DD
   minutes: number // pickup time, minutes after midnight
-  flight: string // display form, e.g. "TK 0843"
+  flight: string // display form, e.g. "TK 0843", or "MS 628 + PC 657" when flights leave together
+  flights: string[] // each flight in the pickup, display form
   airport: string // 'Baghdad Airport' | 'Najaf Airport' | other
   point: string // pickup point
   vehicle: string // "Bus + StarX"

@@ -8,7 +8,7 @@ Live: https://transport-barnamaj.tmoosabhoy6.workers.dev
 
 ## Using it
 
-1. In the Google Sheet, select the Departures section from the `مغادرة 29/11/2026` date line down to the last row (header row included) and copy it.
+1. In the Google Sheet, select the Departures section from the `مغادرة 29/11/2026` date line down to the last row (header row included) and copy it. Copy from Google Sheets in a web browser so the row colours come along (see below).
 2. Open the app and tap **Paste from clipboard** (or press and hold in the box and tap Paste). The board is made straight away. There is nothing to type.
 3. **Share** sends the PNG to WhatsApp on a phone (it downloads where sharing isn't supported). **Download PNG** saves `departures-2026-11-29.png`. **Copy text** copies one line per pickup to paste under the image.
 
@@ -32,7 +32,9 @@ The last paste is kept, so reopening the app shows the same board. **Try it with
 - Part-of-day words set AM/PM: `صباحا` / `بالفجر` → AM, `عصرا` / `مساء` → PM, `بالليل` → PM (but `12:00 بالليل` is midnight).
 - Only the first time in the note counts (`… وواحد باص مرجع الساعة 3:00 بالفجر` is ignored).
 - The pickup date is the last time that clock time happens before the flight on the board date, so 10:00 PM for a 4:20 AM flight lands the night before.
+- **Rows filled with the same colour in the sheet leave together**, even on different flights. On 30/11 the two green rows (Havra/Huseni on MS 628 with the coaster note, and FH UK on PC 657 with no note) become one 10:00 PM coaster pickup for 16 pax, shown as `MS 628 + PC 657`. A coloured row with no note takes the time and vehicle of its colour. If rows of one colour have notes with different pickup times, they are not joined and **Check these** says so.
 - Rows on the same flight and pickup time become one pickup. A row with no note joins the other row on its flight (Golden joins SNS on TK 803).
+- The colours only come with the HTML copy that Google Sheets puts on the clipboard. A plain-text paste has none, so rows that rely on their colour are left off with "No transport note" and the app says the colours are missing.
 - Rows whose note has no pickup time (for example `ذهب الى بغداد بدون علم ادارة المواصلات`) are left off the board and listed under **Left off the board**.
 - **Check these** lists the same flight at different pickup times, empty PAX, and missing vehicle or airport.
 - Days that are today show as "Tonight · …" with a moon. To test on another date, add `?today=2026-11-28` to the URL.
@@ -78,6 +80,7 @@ Vite + React + TypeScript, no backend. Dependencies: `react`, `react-dom`, `mode
 | --- | --- |
 | `src/Board.tsx`, `src/board.css` | The board image. Colours are CSS variables in `:root` in `board.css`. |
 | `src/sheet.ts` | Reads the pasted sheet rows and Arabic notes into pickups |
+| `src/clipboardHtml.ts` | Turns the HTML table Google Sheets puts on the clipboard into the same rows, plus each row's fill colour (a last `colour:#6aa84f` cell) |
 | `src/App.tsx`, `src/app.css` | Paste screen, read-back and live preview |
 | `src/model.ts` | Board data, dates, sorting, WhatsApp text |
 | `src/sampleSheet.ts` | The 29 November example rows |

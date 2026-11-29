@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Board } from './Board'
+import { htmlTableToText } from './clipboardHtml'
 import { copyText, downloadBlob, fileName, renderPng, sharePng } from './exporter'
 import { Alert, Download, Eye, MessageText, Share, X } from './icons'
 import { longDate, todayISO, whatsappText } from './model'
@@ -41,7 +42,7 @@ export default function App() {
 
   const pasteFromClipboard = async () => {
     try {
-      const t = await navigator.clipboard.readText()
+      const t = await readClipboard()
       if (!t.trim()) {
         setToast({ msg: 'The clipboard is empty. Copy the rows in the sheet first.' })
         return
@@ -134,7 +135,8 @@ export default function App() {
               value={text}
               onChange={(e) => setText(e.target.value)}
               onPaste={(e) => {
-                const t = e.clipboardData.getData('text/plain')
+                // the HTML copy keeps the sheet's row colours; plain text doesn't
+                const t = htmlTableToText(e.clipboardData.getData('text/html')) ?? e.clipboardData.getData('text/plain')
                 if (t) {
                   e.preventDefault()
                   applyPaste(t)
@@ -199,6 +201,12 @@ export default function App() {
                       </li>
                     ))}
                   </ul>
+                  {!result.coloured && result.skipped.some((s) => !s.note) && (
+                    <p className="skip-reason">
+                      This paste has no cell colours, so a row without a note can only join a row on its own flight.
+                      Copy from Google Sheets in a web browser to keep the colours: rows of one colour leave together.
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -288,6 +296,27 @@ export default function App() {
       </div>
     </div>
   )
+}
+
+/** Clipboard as sheet text: the HTML table (with row colours) when there is one, else plain text. */
+async function readClipboard(): Promise<string> {
+  if (navigator.clipboard.read) {
+    try {
+      const items = await navigator.clipboard.read()
+      for (const item of items) {
+        if (!item.types.includes('text/html')) continue
+        const t = htmlTableToText(await (await item.getType('text/html')).text())
+        if (t) return t
+      }
+      for (const item of items) {
+        if (item.types.includes('text/plain')) return await (await item.getType('text/plain')).text()
+      }
+      return ''
+    } catch {
+      /* fall through to readText (Firefox, or read() refused) */
+    }
+  }
+  return navigator.clipboard.readText()
 }
 
 /** Shows the 1080px board scaled down to the column width, without touching the board's own layout. */
