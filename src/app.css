@@ -245,6 +245,8 @@ input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; marg
 /* ---------- paste + read-back ---------- */
 .lede { color: var(--text-2); max-width: 60ch; }
 .btn-paste { min-height: 52px; font-size: 16px; }
+.paste-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; }
+.reading { font-size: 14px; color: var(--text-2); }
 .paste-area {
   min-height: 132px;
   resize: vertical;
